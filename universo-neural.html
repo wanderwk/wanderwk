@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Universo Neural · O Núcleo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#04050d; --panel:rgba(13,17,32,.85); --border:rgba(90,160,255,.16);
+    --pos:#2ee6a6; --neg:#ff5a7a; --accent:#36d3ff; --gold:#ffcc6b; --god:#ffe08a;
+    --text:#e9f3ff; --muted:#828dad;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;background:var(--bg);color:var(--text);
+    font-family:'JetBrains Mono',monospace;overflow:hidden;
+    overscroll-behavior:none;touch-action:none}
+  #cosmos{display:block;width:100vw;height:100vh;cursor:grab}
+  #cosmos:active{cursor:grabbing}
+
+  .hud-top{position:fixed;top:14px;left:16px;z-index:20;pointer-events:none;max-width:70vw}
+  .hud-top h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(16px,5vw,32px);
+    letter-spacing:.5px;background:linear-gradient(90deg,#fff,#36d3ff 50%,#9b7bff);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    text-shadow:0 0 40px rgba(54,211,255,.22);line-height:1.1}
+  .hud-top p{color:var(--muted);font-size:clamp(9px,2.4vw,11px);letter-spacing:2px;margin-top:3px;text-transform:uppercase}
+  #hudAxon{font-size:9px;letter-spacing:1px;color:var(--muted);margin-top:2px;display:none}
+
+  /* API status bar */
+  #apiBar{position:fixed;top:14px;right:16px;z-index:25;display:flex;align-items:center;gap:7px;
+    background:rgba(13,17,32,.7);border:1px solid var(--border);border-radius:20px;
+    padding:5px 10px 5px 8px;backdrop-filter:blur(10px);cursor:pointer;transition:background .2s}
+  #apiBar:hover{background:rgba(54,211,255,.1)}
+  #apiDot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;
+    transition:all .4s;box-shadow:0 0 0 var(--muted)}
+  #apiDot.on{background:var(--pos);box-shadow:0 0 8px var(--pos)}
+  #apiDot.off{background:var(--neg);box-shadow:0 0 8px var(--neg)}
+  #apiLabel{font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;user-select:none}
+
+  .btn,select,input[type=text]{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.4px;
+    color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--border);
+    border-radius:10px;padding:9px 13px;cursor:pointer;transition:all .16s;text-transform:uppercase}
+  select,input[type=text]{text-transform:none}
+  .btn:active{transform:scale(.94)}
+  .btn:hover,select:hover{background:rgba(54,211,255,.14);border-color:var(--accent)}
+  .btn.active{background:var(--accent);color:#04121a;border-color:var(--accent)}
+  .btn.gold:hover{background:rgba(255,204,107,.16);border-color:var(--gold)}
+  .btn.danger:hover{background:rgba(255,90,122,.18);border-color:var(--neg);color:#fff}
+  .btn.mini{padding:8px 11px;font-size:15px;line-height:1}
+  input[type=text]{cursor:text}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:84px;height:5px;
+    background:rgba(255,255,255,.12);border-radius:4px;outline:none;padding:0;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;
+    background:var(--accent);cursor:pointer;box-shadow:0 0 10px var(--accent)}
+  input[type=range]::-moz-range-thumb{width:17px;height:17px;border:none;border-radius:50%;background:var(--accent)}
+
+  .toolbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:20;
+    display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);
+    border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);flex-wrap:wrap;justify-content:center;
+    max-width:calc(100vw - 24px)}
+  .tb-group{display:flex;align-items:center;gap:7px}
+  .tb-group label{font-size:9px;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+  .sep{width:1px;height:24px;background:rgba(255,255,255,.08)}
+  .hidden{display:none!important}
+
+  .catalog{position:fixed;top:66px;left:16px;z-index:18;width:206px;max-height:52vh;overflow-y:auto;
+    background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--border);border-radius:14px;padding:11px;box-shadow:0 20px 60px rgba(0,0,0,.5);
+    transition:transform .32s cubic-bezier(.2,.9,.3,1),opacity .25s;opacity:.96}
+  .catalog.collapsed{transform:translateX(-130%);opacity:0;pointer-events:none}
+  .catalog h3{font-family:'Syne',sans-serif;font-size:10.5px;letter-spacing:1.5px;color:var(--muted);
+    text-transform:uppercase;margin-bottom:8px}
+  .net-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;cursor:pointer;
+    transition:background .15s;margin-bottom:3px}
+  .net-item:hover{background:rgba(54,211,255,.1)}
+  .net-item.core{background:rgba(255,204,107,.08);border:1px solid rgba(255,204,107,.2)}
+  .net-item.core:hover{background:rgba(255,204,107,.16)}
+  .net-item .star-ic{width:10px;height:10px;border-radius:50%;flex-shrink:0;box-shadow:0 0 8px currentColor}
+  .net-item .meta{flex:1;min-width:0}
+  .net-item .nm{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .net-item .ar{font-size:9px;color:var(--muted);letter-spacing:.5px}
+  .net-item .del{color:var(--muted);font-size:13px;padding:3px 6px;border-radius:6px}
+  .net-item .del:hover{color:var(--neg);background:rgba(255,90,122,.12)}
+
+  .info-card{position:fixed;top:50%;right:16px;transform:translateY(-50%) translateX(135%);z-index:19;
+    width:300px;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.7);
+    transition:transform .4s cubic-bezier(.2,.9,.3,1)}
+  .info-card.show{transform:translateY(-50%) translateX(0)}
+  .info-card .close{position:absolute;top:13px;right:15px;font-size:20px;color:var(--muted);cursor:pointer;line-height:1;padding:4px}
+  .info-card .close:hover{color:var(--text)}
+  .info-card .title{font-family:'Syne',sans-serif;font-weight:700;font-size:19px;margin-bottom:2px}
+  .info-card .sub{font-size:10px;letter-spacing:1.5px;color:var(--accent);text-transform:uppercase;margin-bottom:14px}
+  .stat-row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12px}
+  .stat-row .k{color:var(--muted)} .stat-row .v{font-weight:700}
+  .bar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}
+  .bar>span{display:block;height:100%;border-radius:4px}
+  .wlist{margin-top:12px;max-height:130px;overflow-y:auto;font-size:11px}
+  .wlist .wrow{display:flex;justify-content:space-between;padding:3px 0;color:var(--muted)}
+
+  .edit-panel{position:fixed;top:74px;left:16px;z-index:18;width:248px;max-height:64vh;overflow-y:auto;background:var(--panel);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);
+    border-radius:16px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+  .edit-panel h3{font-family:'Syne',sans-serif;font-size:12px;letter-spacing:2px;color:var(--muted);
+    text-transform:uppercase;margin-bottom:6px}
+  .edit-panel .note{font-size:10px;color:var(--muted);line-height:1.5;margin-bottom:12px}
+  .ep-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+  .ep-row .lbl{font-size:10px;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+  .ep-row .ctr{display:flex;align-items:center;gap:6px}
+  .ep-full{width:100%;margin-bottom:8px;text-align:center}
+  #renameInput{width:100%;margin-bottom:12px}
+  #layerSel{max-width:120px}
+
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);z-index:30;
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 18px;
+    font-size:12px;letter-spacing:.5px;opacity:0;pointer-events:none;transition:all .3s;backdrop-filter:blur(12px);
+    max-width:80vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .hint{position:fixed;bottom:14px;right:16px;z-index:15;font-size:10px;letter-spacing:.5px;
+    color:var(--muted);text-align:right;line-height:1.9;pointer-events:none}
+  .hint span{color:var(--accent)}
+
+  /* Stats / API modal */
+  #statsModal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+    background:rgba(4,5,13,.75);backdrop-filter:blur(8px)}
+  #statsModal.show{display:flex}
+  #statsBox{background:var(--panel);border:1px solid var(--border);border-radius:20px;
+    padding:24px;width:min(340px,92vw);box-shadow:0 30px 80px rgba(0,0,0,.7);position:relative}
+  #statsBox h2{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;letter-spacing:2px;
+    color:var(--accent);text-transform:uppercase;margin-bottom:4px}
+  #statsBox .sub2{font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:16px;text-transform:uppercase}
+  #statsContent{}
+  .modal-btns{display:flex;gap:8px;margin-top:16px}
+  .modal-btns .btn{flex:1;justify-content:center}
+  #apiUrlRow{display:flex;gap:6px;margin-top:10px}
+  #apiUrlRow input{flex:1;font-size:10px;padding:7px 10px}
+  #apiUrlRow .btn{padding:7px 10px;font-size:10px}
+
+  @media(max-width:760px){
+    .hint{display:none}
+    .catalog{top:60px;width:min(240px,78vw);max-height:50vh}
+    .edit-panel{top:auto;bottom:0;left:0;width:100%;max-height:48vh;border-radius:18px 18px 0 0;transform:translateY(110%)}
+    .edit-panel.open{transform:translateY(0)}
+    .info-card{top:auto;bottom:0;right:0;left:0;width:100%;max-width:100%;border-radius:18px 18px 0 0;
+      transform:translateY(120%);max-height:62vh;overflow-y:auto}
+    .info-card.show{transform:translateY(0)}
+    .toolbar{bottom:10px;gap:8px;padding:9px 11px;border-radius:14px}
+    .toolbar .sep{display:none}
+    .btn,select{padding:8px 10px;font-size:10.5px}
+    .btn.mini{padding:8px 12px;font-size:16px}
+    .toast{bottom:84px}
+    #apiBar{top:12px;right:10px}
+  }
+  @media(min-width:761px){ #editToggle{display:none} }
+</style>
+</head>
+<body>
+
+<canvas id="cosmos"></canvas>
+
+<div class="hud-top">
+  <h1 id="hudTitle">UNIVERSO NEURAL</h1>
+  <p id="hudSub">A galáxia e o Núcleo</p>
+  <p id="hudAxon"></p>
+</div>
+
+<div id="apiBar" title="Status axon — clique para ver detalhes">
+  <span id="apiDot"></span>
+  <span id="apiLabel">axon</span>
+</div>
+
+<div class="catalog collapsed" id="catalog">
+  <h3>Catálogo Estelar</h3>
+  <div id="catalogList"></div>
+</div>
+
+<div class="edit-panel hidden" id="editPanel">
+  <h3>Editar</h3>
+  <div class="note" id="editNote"></div>
+  <input type="text" id="renameInput" placeholder="Nome">
+  <div class="ep-row"><span class="lbl">Ativação</span>
+    <select id="actFn">
+      <option value="sigmoid">Sigmoid</option><option value="tanh">Tanh</option>
+      <option value="relu">ReLU</option><option value="leaky">Leaky ReLU</option>
+    </select></div>
+  <div class="ep-row"><span class="lbl">Camadas</span>
+    <span class="ctr"><button class="btn mini" id="layMinus">−</button><button class="btn mini" id="layPlus">+</button></span></div>
+  <div class="ep-row"><span class="lbl">Camada alvo</span><select id="layerSel"></select></div>
+  <div class="ep-row"><span class="lbl">Neurônios</span>
+    <span class="ctr"><button class="btn mini" id="neuMinus">−</button><button class="btn mini" id="neuPlus">+</button></span></div>
+  <button class="btn ep-full" id="randBtn">Randomizar Pesos</button>
+  <button class="btn danger ep-full" id="delNetBtn">Deletar esta Rede</button>
+</div>
+
+<div class="info-card" id="infoCard">
+  <div class="close" id="closeCard">✕</div>
+  <div class="title" id="nTitle">Neurônio</div>
+  <div class="sub" id="nSub">—</div>
+  <div id="nStats"></div>
+  <div class="wlist" id="nWeights"></div>
+</div>
+
+<div class="toolbar" id="toolbar">
+  <div id="galaxyTools" class="tb-group" style="gap:10px">
+    <button class="btn gold" id="newNetBtn">＋ Rede</button>
+    <button class="btn" id="coreBtn">◉ Núcleo</button>
+    <button class="btn" id="catToggle">Catálogo</button>
+    <div class="sep"></div>
+    <button class="btn mini" id="zOut">−</button>
+    <button class="btn mini" id="zIn">+</button>
+    <button class="btn" id="fitBtn">⊙</button>
+  </div>
+  <div id="netTools" class="tb-group hidden" style="gap:10px">
+    <button class="btn" id="backBtn">◂ Universo</button>
+    <button class="btn" id="editToggle">⚙ Editar</button>
+    <div class="sep"></div>
+    <div class="tb-group"><label>Vel</label><input type="range" id="speed" min="0.2" max="3" step="0.1" value="1"></div>
+    <button class="btn active" id="autoBtn">Auto ▶</button>
+    <button class="btn" id="fireBtn">Disparar</button>
+  </div>
+</div>
+
+<div class="hint" id="hint">ARRASTE <span>↔</span> navegar · ROLAGEM <span>⊕</span> zoom · TOQUE <span>★</span> entrar</div>
+<div class="toast" id="toast"></div>
+
+<!-- Stats / API modal -->
+<div id="statsModal">
+  <div id="statsBox">
+    <h2>Axon · Backend</h2>
+    <div class="sub2" id="statsApiUrl">localhost:8080</div>
+    <div id="statsContent"></div>
+    <div id="apiUrlRow">
+      <input type="text" id="apiUrlInput" placeholder="http://localhost:8080">
+      <button class="btn" id="apiUrlSave">Conectar</button>
+    </div>
+    <div class="modal-btns">
+      <button class="btn" id="statsSyncBtn">⟳ Sincronizar</button>
+      <button class="btn" id="statsCloseBtn">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================ CANVAS */
+const canvas=document.getElementById('cosmos'),ctx=canvas.getContext('2d');
+let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
+const TOUCH=matchMedia('(pointer:coarse)').matches||innerWidth<760;
+
+/* ============================================================ ATIVAÇÕES */
+const ACT={sigmoid:z=>1/(1+Math.exp(-z)),tanh:z=>Math.tanh(z),relu:z=>Math.max(0,z),leaky:z=>z>0?z:.1*z};
+const rnd=()=>Math.random()*2-1;
+
+/* ============================================================ MODELO */
+let universe={networks:[]};
+let nextId=1;
+let core=null;
+
+function makeNetwork(arch,x,y,name){
+  const hue=Math.floor(Math.random()*360);
+  const net={id:nextId++,name:name||('Rede-'+String(nextId-1).padStart(2,'0')),x,y,hue,actName:'sigmoid',
+    layers:[],prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:Math.random()*1.5}};
+  for(let l=0;l<arch.length;l++){const layer={neurons:[]};
+    for(let i=0;i<arch[l];i++){const n={a:0,z:0,b:l===0?0:rnd(),in:[]};
+      if(l>0)for(let j=0;j<arch[l-1];j++)n.in.push({from:j,w:rnd()});layer.neurons.push(n);}
+    net.layers.push(layer);}
+  setInputs(net);computeAll(net);return net;
+}
+function archOf(net){return net.layers.map(l=>l.neurons.length);}
+function setInputs(net){net.layers[0].neurons.forEach(n=>{n.a=+(rnd()).toFixed(2);n.z=n.a;});}
+function computeLayer(net,l){const fn=ACT[net.actName];
+  net.layers[l].neurons.forEach(n=>{let z=n.b;for(const c of n.in)z+=net.layers[l-1].neurons[c.from].a*c.w;n.z=z;n.a=fn(z);});}
+function computeAll(net){for(let l=1;l<net.layers.length;l++)computeLayer(net,l);}
+function startProp(net){for(let l=1;l<net.layers.length;l++)net.layers[l].neurons.forEach(n=>{n.a=0;n.z=0;});
+  net.prop.layer=1;net.prop.progress=0;net.prop.propagating=true;}
+function fire(net){setInputs(net);startProp(net);}
+function randomizeWeights(net){for(let l=1;l<net.layers.length;l++)net.layers[l].neurons.forEach(n=>{n.b=rnd();n.in.forEach(c=>c.w=rnd());});
+  if(net===core)fireCore();else fire(net);}
+
+function netOutput(net){const o=net.layers[net.layers.length-1].neurons;let s=0;o.forEach(n=>s+=n.a);return s/o.length;}
+
+function addNeuron(net,l){const layer=net.layers[l];if(layer.neurons.length>=10)return false;
+  const n={a:0,z:0,b:l===0?0:rnd(),in:[]};
+  if(l>0)for(let j=0;j<net.layers[l-1].neurons.length;j++)n.in.push({from:j,w:rnd()});
+  layer.neurons.push(n);
+  if(l<net.layers.length-1)net.layers[l+1].neurons.forEach(m=>m.in.push({from:layer.neurons.length-1,w:rnd()}));
+  if(l===0)setInputs(net);return true;}
+function removeNeuron(net,l){const layer=net.layers[l];if(layer.neurons.length<=1)return false;
+  layer.neurons.pop();if(l<net.layers.length-1)net.layers[l+1].neurons.forEach(m=>m.in.pop());return true;}
+function addLayer(net){if(net.layers.length>=8)return false;const at=net.layers.length-1;
+  const prevCount=net.layers[at-1].neurons.length,nl={neurons:[]};
+  for(let i=0;i<5;i++){const n={a:0,z:0,b:rnd(),in:[]};for(let j=0;j<prevCount;j++)n.in.push({from:j,w:rnd()});nl.neurons.push(n);}
+  net.layers.splice(at,0,nl);rebuildConnections(net,at+1);return true;}
+function removeLayer(net){if(net.layers.length<=2)return false;const at=net.layers.length-2;
+  net.layers.splice(at,1);rebuildConnections(net,at);return true;}
+function rebuildConnections(net,l){const prev=net.layers[l-1].neurons.length;
+  net.layers[l].neurons.forEach(n=>{n.in=[];for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});});}
+
+/* ============================================================ NÚCLEO */
+function buildCore(hiddenArch){
+  core={id:'core',name:'O Núcleo',hue:46,actName:'tanh',isCore:true,
+    layers:[],prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:0}};
+  const N=Math.max(1,universe.networks.length);
+  core.layers.push({neurons:Array.from({length:N},()=>({a:0,z:0,b:0,in:[]}))});
+  let prev=N;
+  hiddenArch.forEach(cnt=>{const layer={neurons:[]};
+    for(let i=0;i<cnt;i++){const n={a:0,z:0,b:rnd(),in:[]};for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});layer.neurons.push(n);}
+    core.layers.push(layer);prev=cnt;});
+}
+function rebuildCoreInput(){const N=Math.max(1,universe.networks.length);
+  core.layers[0]={neurons:Array.from({length:N},()=>({a:0,z:0,b:0,in:[]}))};rebuildConnections(core,1);}
+function syncCoreInputs(){const N=universe.networks.length;
+  if(core.layers[0].neurons.length!==Math.max(1,N))rebuildCoreInput();
+  for(let i=0;i<N;i++)core.layers[0].neurons[i].a=netOutput(universe.networks[i]);
+  if(N===0)core.layers[0].neurons[0].a=0;}
+function fireCore(){syncCoreInputs();startProp(core);}
+function coreOutput(){const o=core.layers[core.layers.length-1].neurons;let s=0;o.forEach(n=>s+=n.a);return s/o.length;}
+
+/* ============================================================ PERSISTÊNCIA (localStorage) */
+const KEY='universo_neural_v2';
+function save(){try{
+  const data={nextId,
+    networks:universe.networks.map(n=>({id:n.id,name:n.name,x:n.x,y:n.y,hue:n.hue,actName:n.actName,
+      layers:n.layers.map(L=>({neurons:L.neurons.map(ne=>({b:ne.b,in:ne.in.map(c=>({from:c.from,w:c.w}))}))}))}))),
+    core:{name:core.name,hue:core.hue,actName:core.actName,
+      hidden:core.layers.slice(1).map(L=>({neurons:L.neurons.map(ne=>({b:ne.b}))}))}};
+  localStorage.setItem(KEY,JSON.stringify(data));
+}catch(e){}
+scheduleApiSave();}
+
+function load(){try{
+  const raw=localStorage.getItem(KEY);if(!raw)return false;const data=JSON.parse(raw);
+  nextId=data.nextId||1;
+  universe.networks=data.networks.map(nd=>{const net={id:nd.id,name:nd.name,x:nd.x,y:nd.y,hue:nd.hue,actName:nd.actName,
+    layers:nd.layers.map(L=>({neurons:L.neurons.map(ne=>({a:0,z:0,b:ne.b,in:(ne.in||[]).map(c=>({from:c.from,w:c.w}))}))})),
+    prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:Math.random()*1.5}};
+    setInputs(net);computeAll(net);return net;});
+  const N=Math.max(1,universe.networks.length);
+  core={id:'core',name:data.core?.name||'O Núcleo',hue:data.core?.hue||46,actName:data.core?.actName||'tanh',isCore:true,
+    layers:[{neurons:Array.from({length:N},()=>({a:0,z:0,b:0,in:[]}))}],
+    prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:0}};
+  let prev=N;const hidden=data.core?.hidden||[];
+  if(hidden.length){hidden.forEach(L=>{const layer={neurons:L.neurons.map(ne=>({a:0,z:0,b:ne.b,in:[]}))};
+    layer.neurons.forEach(n=>{for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});});core.layers.push(layer);prev=layer.neurons.length;});}
+  else{[6,4,1].forEach(cnt=>{const layer={neurons:[]};for(let i=0;i<cnt;i++){const n={a:0,z:0,b:rnd(),in:[]};
+    for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});layer.neurons.push(n);}core.layers.push(layer);prev=cnt;});}
+  return universe.networks.length>0;
+}catch(e){return false;}}
+
+function seedUniverse(){
+  const presets=[{arch:[4,6,5,3],name:'Aurora'},{arch:[2,4,1],name:'Vega'},
+    {arch:[5,8,6,4,2],name:'Orion'},{arch:[3,5,5,3],name:'Lyra'},
+    {arch:[6,4,3],name:'Sirius'},{arch:[4,5,4,2],name:'Atlas'}];
+  presets.forEach((p,i)=>{const ang=i/presets.length*Math.PI*2,R=460;
+    universe.networks.push(makeNetwork(p.arch,Math.cos(ang)*R,Math.sin(ang)*R,p.name));});
+  buildCore([6,4,1]);
+}
+
+/* ============================================================ API */
+let _apiBase=(()=>{const s=localStorage.getItem('axon_api_base');return s||'http://localhost:8080';})();
+let apiOnline=false;
+const _apiIds={}; // name → backend uuid
+
+async function apiFetch(path,opts={}){
+  const r=await fetch(_apiBase+path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});
+  if(!r.ok)throw new Error(r.status);
+  return r.json();}
+
+async function checkApiStatus(){
+  try{
+    const s=await apiFetch('/api/stats');
+    if(!apiOnline){apiOnline=true;updateApiDot(true,s);}
+    else updateApiDot(true,s);
+    return s;
+  }catch{
+    if(apiOnline){apiOnline=false;updateApiDot(false,null);}
+    return null;
+  }
+}
+
+function updateApiDot(online,stats){
+  const dot=document.getElementById('apiDot'),lbl=document.getElementById('apiLabel');
+  const axon=document.getElementById('hudAxon');
+  dot.className=online?'on':'off';
+  lbl.textContent=online?'axon ●':'axon ○';
+  lbl.style.color=online?'var(--pos)':'var(--neg)';
+  if(online&&stats&&axon){
+    axon.style.display='block';
+    axon.textContent=`AXON · ${stats.nodes} NÓS · FORÇA ${(stats.avg_strength*100).toFixed(0)}%`;
+  }else if(axon){axon.style.display='none';}
+}
+
+function netToNodePayload(net){
+  const layers=net.isCore?net.layers.slice(1):net.layers;
+  const content=JSON.stringify({
+    _u:1,x:net.x||0,y:net.y||0,hue:net.hue,actName:net.actName,isCore:!!net.isCore,
+    layers:layers.map(l=>({n:l.neurons.map(n=>({b:n.b,i:n.in.map(c=>({f:c.from,w:c.w}))}))}))
+  });
+  const raw=net.isCore?coreOutput():netOutput(net);
+  const strength=Math.max(0.01,Math.min(1.0,(raw+1)/2));
+  return{name:net.name,type:net.isCore?'concept':'project',content,strength};}
+
+async function apiSaveNet(net){
+  try{await apiFetch('/api/nodes',{method:'POST',body:JSON.stringify(netToNodePayload(net))});}catch{}}
+
+async function apiSaveAll(){
+  if(!apiOnline)return;
+  for(const net of universe.networks)await apiSaveNet(net).catch(()=>{});
+  if(core)await apiSaveNet(core).catch(()=>{});}
+
+async function apiDeleteNet(name){
+  try{await fetch(_apiBase+'/api/nodes/'+encodeURIComponent(name),{method:'DELETE'});}catch{}}
+
+async function apiReinforce(name){
+  const id=_apiIds[name];
+  if(!id||!apiOnline)return;
+  try{await apiFetch('/api/reinforce/'+id,{method:'POST'});}catch{}}
+
+async function loadFromAPI(){
+  try{
+    const nodes=await apiFetch('/api/nodes');
+    nodes.forEach(n=>{if(n.id)_apiIds[n.name]=n.id;});
+    const uns=nodes.filter(n=>{try{return JSON.parse(n.content||'{}')._u===1;}catch{return false;}});
+    if(uns.length===0)return false;
+
+    const coreNode=uns.find(n=>{try{return JSON.parse(n.content).isCore===true;}catch{return false;}});
+    const regularNodes=uns.filter(n=>n!==coreNode);
+
+    if(regularNodes.length>0){
+      universe.networks=[];nextId=1;
+      for(const node of regularNodes){
+        try{
+          const d=JSON.parse(node.content);
+          const net={id:nextId++,name:node.name,
+            x:d.x||0,y:d.y||0,hue:d.hue||Math.floor(Math.random()*360),
+            actName:d.actName||'sigmoid',isCore:false,
+            layers:d.layers.map(l=>({neurons:l.n.map(n=>({a:0,z:0,b:n.b,in:(n.i||[]).map(c=>({from:c.f,w:c.w}))}))})),
+            prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:Math.random()*1.5}};
+          setInputs(net);computeAll(net);universe.networks.push(net);
+        }catch{}}}
+
+    if(coreNode){
+      try{
+        const d=JSON.parse(coreNode.content);
+        const N=Math.max(1,universe.networks.length);
+        core={id:'core',name:coreNode.name||'O Núcleo',hue:46,actName:d.actName||'tanh',isCore:true,
+          layers:[{neurons:Array.from({length:N},()=>({a:0,z:0,b:0,in:[]}))}],
+          prop:{layer:0,progress:0,propagating:false,auto:true,autoTimer:0}};
+        let prev=N;
+        if(d.layers&&d.layers.length>0){
+          d.layers.forEach(l=>{const layer={neurons:l.n.map(n=>({a:0,z:0,b:n.b,in:[]}))};
+            layer.neurons.forEach(n=>{for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});});
+            core.layers.push(layer);prev=layer.neurons.length;});
+        }else{
+          [6,4,1].forEach(cnt=>{const layer={neurons:[]};
+            for(let i=0;i<cnt;i++){const n={a:0,z:0,b:rnd(),in:[]};for(let j=0;j<prev;j++)n.in.push({from:j,w:rnd()});layer.neurons.push(n);}
+            core.layers.push(layer);prev=cnt;});}
+      }catch{buildCore([6,4,1]);}
+    }else buildCore([6,4,1]);
+
+    syncCoreInputs();computeAll(core);
+    return universe.networks.length>0||!!coreNode;
+  }catch(e){return false;}}
+
+let _apiSaveTimer=null;
+function scheduleApiSave(){
+  if(!apiOnline)return;
+  clearTimeout(_apiSaveTimer);
+  _apiSaveTimer=setTimeout(()=>apiSaveAll().catch(()=>{}),1500);}
+
+/* ============================================================ VISTA / CÂMERA */
+let view='galaxy',activeId=null;
+let cam={zoom:TOUCH?.7:1,ox:0,oy:0};
+let netCam={zoom:1,ox:0,oy:0};
+let trans={active:false,t:0,dir:1};
+let selected=null,selLayer=1,speedMult=1;
+
+const stars=[];for(let i=0;i<480;i++)stars.push({x:Math.random()*4000-2000,y:Math.random()*4000-2000,
+  r:Math.random()*1.4+.2,tw:Math.random()*6.28,sp:Math.random()*.04+.01,depth:Math.random()*.6+.4});
+const nebulae=[];for(let i=0;i<5;i++)nebulae.push({x:rnd()*1400,y:rnd()*1400,r:300+Math.random()*350,hue:Math.floor(Math.random()*360)});
+const filParticles=new Map();
+
+function w2s(x,y){return{x:(x-cam.ox)*cam.zoom+W/2,y:(y-cam.oy)*cam.zoom+H/2};}
+function s2w(x,y){return{x:(x-W/2)/cam.zoom+cam.ox,y:(y-H/2)/cam.zoom+cam.oy};}
+
+/* ============================================================ INTERAÇÃO */
+let drag=false,lx=0,ly=0,moved=0,lastMouse={x:W/2,y:H/2};
+function down(x,y){drag=true;lx=x;ly=y;moved=0;}
+function move(x,y){if(!drag)return;const dx=x-lx,dy=y-ly;moved+=Math.abs(dx)+Math.abs(dy);
+  if(view==='galaxy'){cam.ox-=dx/cam.zoom;cam.oy-=dy/cam.zoom;}else{netCam.ox+=dx;netCam.oy+=dy;}lx=x;ly=y;}
+canvas.addEventListener('mousedown',e=>down(e.clientX,e.clientY));
+addEventListener('mouseup',()=>drag=false);
+addEventListener('mousemove',e=>{lastMouse={x:e.clientX,y:e.clientY};move(e.clientX,e.clientY);});
+canvas.addEventListener('wheel',e=>{e.preventDefault();
+  if(view==='galaxy'){cam.zoom=Math.max(.2,Math.min(2.6,cam.zoom*Math.exp(-e.deltaY*.0012)));}
+  else netCam.zoom=Math.max(.4,Math.min(2.6,netCam.zoom-e.deltaY*.001));},{passive:false});
+let tD=0,pinch=false;
+canvas.addEventListener('touchstart',e=>{if(e.touches.length===1){pinch=false;down(e.touches[0].clientX,e.touches[0].clientY);}
+  else if(e.touches.length===2){pinch=true;tD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();
+  if(e.touches.length===1&&drag&&!pinch)move(e.touches[0].clientX,e.touches[0].clientY);
+  else if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    if(view==='galaxy')cam.zoom=Math.max(.2,Math.min(2.6,cam.zoom*(d/tD)));else netCam.zoom=Math.max(.4,Math.min(2.6,netCam.zoom*(d/tD)));tD=d;moved+=99;}},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  if(!pinch&&moved<8&&e.changedTouches.length)handleTap(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+  drag=false;if(e.touches.length===0)pinch=false;},{passive:false});
+canvas.addEventListener('click',e=>{if(!TOUCH&&moved<6)handleTap(e.clientX,e.clientY);});
+
+function handleTap(mx,my){if(trans.active)return;
+  if(view==='galaxy'){if(coreAt(mx,my)){enterCore();return;}const hit=starAt(mx,my);if(hit)enterNetwork(hit.id);}
+  else{const hit=neuronAt(mx,my);if(hit){selected=hit;showInfo(hit);}}}
+function coreAt(mx,my){const p=w2s(0,0),r=coreRadius()*cam.zoom;return Math.hypot(mx-p.x,my-p.y)<Math.max(r+(TOUCH?20:12),TOUCH?46:30);}
+function starAt(mx,my){let best=null,bd=Infinity;for(const net of universe.networks){const p=w2s(net.x,net.y),r=starRadius(net)*cam.zoom;
+  const d=Math.hypot(mx-p.x,my-p.y);if(d<Math.max(r+(TOUCH?18:12),TOUCH?42:26)&&d<bd){bd=d;best=net;}}return best;}
+function neuronAt(mx,my){const net=getActive();if(!net)return null;let best=null,bd=Infinity;
+  for(let l=0;l<net.layers.length;l++)for(let i=0;i<net.layers[l].neurons.length;i++){const p=nodePos(net,l,i);
+    const d=Math.hypot(mx-p.x,my-p.y);const R=(TOUCH?28:22)*netCam.zoom;if(d<R&&d<bd){bd=d;best={l,i};}}return best;}
+function getActive(){return activeId==='core'?core:universe.networks.find(n=>n.id===activeId);}
+
+/* ============================================================ ENTRAR / SAIR */
+function enterNetwork(id){
+  activeId=id;selected=null;selLayer=1;trans={active:true,t:0,dir:1};
+  if(apiOnline){const net=universe.networks.find(n=>n.id===id);if(net)apiReinforce(net.name);}}
+function enterCore(){
+  activeId='core';selected=null;selLayer=1;trans={active:true,t:0,dir:1};
+  if(apiOnline)apiReinforce(core.name);}
+function exitView(){trans={active:true,t:0,dir:-1};}
+function finishEnter(){
+  view='network';netCam={zoom:1,ox:0,oy:0};const net=getActive();
+  document.getElementById('galaxyTools').classList.add('hidden');
+  document.getElementById('netTools').classList.remove('hidden');
+  document.getElementById('catalog').classList.add('hidden');
+  document.getElementById('editPanel').classList.remove('hidden');
+  document.getElementById('editPanel').classList.remove('open');
+  document.getElementById('hint').innerHTML='ARRASTE <span>↔</span> mover · ROLAGEM <span>⊕</span> zoom · TOQUE <span>●</span> neurônio';
+  document.getElementById('autoBtn').classList.toggle('active',net.prop.auto);
+  document.getElementById('autoBtn').textContent=net.prop.auto?'Auto ▶':'Auto ❚❚';
+  document.getElementById('actFn').value=net.actName;
+  document.getElementById('renameInput').value=net.name;
+  const isCore=net.isCore;
+  document.getElementById('delNetBtn').classList.toggle('hidden',isCore);
+  document.getElementById('editNote').textContent=isCore?'As entradas do Núcleo são as saídas de TODAS as redes do universo — ele as integra numa só consciência.':'';
+  syncHud();refreshLayerSel();isCore?fireCore():fire(net);
+}
+function finishExit(){
+  view='galaxy';activeId=null;selected=null;
+  document.getElementById('galaxyTools').classList.remove('hidden');
+  document.getElementById('netTools').classList.add('hidden');
+  document.getElementById('catalog').classList.remove('hidden');
+  document.getElementById('catalog').classList.add('collapsed');
+  document.getElementById('catToggle').classList.remove('active');
+  document.getElementById('editPanel').classList.add('hidden');
+  syncHud();renderCatalog();save();
+}
+function syncHud(){
+  if(view==='galaxy'){document.getElementById('hudTitle').textContent='UNIVERSO NEURAL';
+    document.getElementById('hudSub').textContent=universe.networks.length+' redes ligadas ao Núcleo';}
+  else{const n=getActive();document.getElementById('hudTitle').textContent=(n?n.name:'').toUpperCase();
+    document.getElementById('hudSub').textContent=archOf(n).join(' › ')+' · '+n.actName+(n.isCore?' · demiurgo':'');}
+}
+
+/* ============================================================ POSIÇÃO (rede) */
+function nodePos(net,l,i){const L=net.layers.length,usableW=W*(TOUCH?.78:.72),xGap=usableW/(L-1);
+  const x=(W-usableW)/2+l*xGap,count=net.layers[l].neurons.length;
+  const spacing=Math.min(TOUCH?64:78,(H*.58)/Math.max(1,count-1||1)),totalH=spacing*(count-1),y=H/2-totalH/2+i*spacing;
+  return{x:(x-W/2)*netCam.zoom+W/2+netCam.ox,y:(y-H/2)*netCam.zoom+H/2+netCam.oy};}
+
+/* ============================================================ CORES */
+function actColor(a,al=1){const t=Math.min(1,Math.abs(a));return a>=0?`rgba(46,230,166,${al*(.25+t*.75)})`:`rgba(255,90,122,${al*(.25+t*.75)})`;}
+function weightColor(w,al){const t=Math.min(1,Math.abs(w));return w>=0?`rgba(46,230,166,${al*(.12+t*.55)})`:`rgba(255,90,122,${al*(.12+t*.55)})`;}
+function starRadius(net){const n=archOf(net).reduce((a,b)=>a+b,0);return 13+Math.min(24,n*1.0);}
+function coreRadius(){return 30+Math.min(22,universe.networks.length*2);}
+
+/* ============================================================ UI */
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');
+  clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),1600);}
+document.getElementById('catToggle').onclick=e=>{document.getElementById('catalog').classList.toggle('collapsed');e.target.classList.toggle('active');};
+document.getElementById('coreBtn').onclick=()=>enterCore();
+document.getElementById('newNetBtn').onclick=()=>{const i=universe.networks.length,ang=i*2.399,R=380+Math.random()*160;
+  const arch=[2+(Math.random()*4|0),4+(Math.random()*4|0),2+(Math.random()*4|0),1+(Math.random()*3|0)];
+  const net=makeNetwork(arch,Math.cos(ang)*R,Math.sin(ang)*R);universe.networks.push(net);
+  rebuildCoreInput();syncCoreInputs();computeAll(core);renderCatalog();syncHud();save();
+  toast('Nova rede: '+net.name+' — ligada ao Núcleo');
+  if(apiOnline)apiSaveNet(net).catch(()=>{});};
+document.getElementById('zIn').onclick=()=>cam.zoom=Math.min(2.6,cam.zoom*1.25);
+document.getElementById('zOut').onclick=()=>cam.zoom=Math.max(.2,cam.zoom/1.25);
+document.getElementById('fitBtn').onclick=()=>fitGalaxy();
+document.getElementById('backBtn').onclick=()=>exitView();
+document.getElementById('editToggle').onclick=()=>document.getElementById('editPanel').classList.toggle('open');
+document.getElementById('fireBtn').onclick=()=>{const n=getActive();if(n)n.isCore?fireCore():fire(n);};
+document.getElementById('speed').oninput=e=>speedMult=parseFloat(e.target.value);
+document.getElementById('autoBtn').onclick=e=>{const n=getActive();if(!n)return;n.prop.auto=!n.prop.auto;
+  e.target.classList.toggle('active',n.prop.auto);e.target.textContent=n.prop.auto?'Auto ▶':'Auto ❚❚';};
+document.getElementById('actFn').onchange=e=>{const n=getActive();if(!n)return;n.actName=e.target.value;
+  n.isCore?(syncCoreInputs(),computeAll(n)):computeAll(n);syncHud();save();if(selected)showInfo(selected);};
+document.getElementById('renameInput').oninput=e=>{const n=getActive();if(!n)return;n.name=e.target.value||'Sem nome';syncHud();save();};
+document.getElementById('layPlus').onclick=()=>{const n=getActive();if(n&&addLayer(n)){refreshLayerSel();syncHud();n.isCore?fireCore():fire(n);save();}};
+document.getElementById('layMinus').onclick=()=>{const n=getActive();if(n&&removeLayer(n)){if(selLayer>=n.layers.length)selLayer=n.layers.length-1;refreshLayerSel();syncHud();n.isCore?fireCore():fire(n);save();}};
+document.getElementById('layerSel').onchange=e=>selLayer=parseInt(e.target.value);
+document.getElementById('neuPlus').onclick=()=>{const n=getActive();if(!n)return;
+  if(n.isCore&&selLayer===0){toast('A entrada do Núcleo é definida pelas redes');return;}
+  if(addNeuron(n,selLayer)){syncHud();n.isCore?fireCore():fire(n);save();refreshLayerSel();}};
+document.getElementById('neuMinus').onclick=()=>{const n=getActive();if(!n)return;
+  if(n.isCore&&selLayer===0){toast('A entrada do Núcleo é definida pelas redes');return;}
+  if(removeNeuron(n,selLayer)){selected=null;document.getElementById('infoCard').classList.remove('show');syncHud();n.isCore?fireCore():fire(n);save();refreshLayerSel();}};
+document.getElementById('randBtn').onclick=()=>{const n=getActive();if(n){randomizeWeights(n);save();toast('Pesos randomizados');}};
+document.getElementById('delNetBtn').onclick=()=>{const n=getActive();if(!n||n.isCore)return;
+  if(n._cf){
+    if(apiOnline)apiDeleteNet(n.name).catch(()=>{});
+    universe.networks=universe.networks.filter(x=>x.id!==n.id);rebuildCoreInput();syncCoreInputs();computeAll(core);save();exitView();toast('Rede deletada');}
+  else{n._cf=true;document.getElementById('delNetBtn').textContent='Confirmar exclusão?';
+    setTimeout(()=>{n._cf=false;const b=document.getElementById('delNetBtn');if(b)b.textContent='Deletar esta Rede';},2600);}};
+document.getElementById('closeCard').onclick=()=>{document.getElementById('infoCard').classList.remove('show');selected=null;};
+
+function refreshLayerSel(){const n=getActive();if(!n)return;const sel=document.getElementById('layerSel'),L=n.layers.length;sel.innerHTML='';
+  n.layers.forEach((ly,l)=>{const role=l===0?(n.isCore?'Redes':'Entrada'):l===L-1?'Saída':'Oculta '+l;
+    const o=document.createElement('option');o.value=l;o.textContent=`${l}·${role}(${ly.neurons.length})`;sel.appendChild(o);});
+  if(selLayer>=L)selLayer=L-1;sel.value=selLayer;}
+
+function renderCatalog(){const list=document.getElementById('catalogList');list.innerHTML='';
+  const cd=document.createElement('div');cd.className='net-item core';
+  cd.innerHTML=`<span class="star-ic" style="color:#ffe08a"></span>
+    <span class="meta"><span class="nm">◉ ${core.name}</span><span class="ar">demiurgo · ${archOf(core).join('·')}</span></span>`;
+  cd.onclick=()=>enterCore();list.appendChild(cd);
+  if(universe.networks.length===0){list.insertAdjacentHTML('beforeend','<div style="color:var(--muted);font-size:11px;padding:8px">Sem redes. Crie uma ✦</div>');return;}
+  universe.networks.forEach(net=>{const div=document.createElement('div');div.className='net-item';
+    div.innerHTML=`<span class="star-ic" style="color:hsl(${net.hue},80%,65%)"></span>
+      <span class="meta"><span class="nm">${net.name}</span><span class="ar">${archOf(net).join('·')}</span></span>
+      <span class="del" title="Deletar">✕</span>`;
+    div.querySelector('.meta').onclick=()=>enterNetwork(net.id);
+    div.querySelector('.star-ic').onclick=()=>enterNetwork(net.id);
+    div.querySelector('.del').onclick=ev=>{ev.stopPropagation();
+      if(apiOnline)apiDeleteNet(net.name).catch(()=>{});
+      universe.networks=universe.networks.filter(x=>x.id!==net.id);
+      rebuildCoreInput();syncCoreInputs();computeAll(core);renderCatalog();syncHud();save();toast('Rede deletada');};
+    list.appendChild(div);});}
+
+function fitGalaxy(){let m=300;universe.networks.forEach(n=>{m=Math.max(m,Math.hypot(n.x,n.y)+starRadius(n)*3);});
+  cam.ox=0;cam.oy=0;cam.zoom=Math.min(W/(m*2.1),H/(m*2.1),1.6);}
+
+/* ============================================================ API BAR / STATS MODAL */
+document.getElementById('apiBar').onclick=()=>{
+  const modal=document.getElementById('statsModal');
+  const content=document.getElementById('statsContent');
+  const urlInput=document.getElementById('apiUrlInput');
+  urlInput.value=_apiBase;
+  document.getElementById('statsApiUrl').textContent=_apiBase;
+  modal.classList.add('show');
+
+  if(!apiOnline){
+    content.innerHTML=`<div style="color:var(--neg);font-size:11px;text-align:center;padding:14px 0;line-height:1.8">
+      Backend axon offline<br><span style="color:var(--muted);font-size:10px">Verifique se o servidor está em execução<br>e ajuste a URL abaixo se necessário.</span></div>`;
+    return;}
+  content.innerHTML='<div style="color:var(--muted);font-size:10px;padding:8px 0">Carregando...</div>';
+  apiFetch('/api/stats').then(s=>{
+    content.innerHTML=`
+      <div class="stat-row"><span class="k">Nós no axon</span><span class="v">${s.nodes}</span></div>
+      <div class="stat-row"><span class="k">Conexões</span><span class="v">${s.edges}</span></div>
+      <div class="stat-row"><span class="k">Força média</span>
+        <span class="v" style="color:${s.avg_strength>.5?'var(--pos)':'var(--gold)'}">${(s.avg_strength*100).toFixed(1)}%</span></div>
+      <div class="stat-row"><span class="k">Nós fracos</span>
+        <span class="v" style="color:var(--neg)">${s.weak_nodes}</span></div>
+      <div class="stat-row"><span class="k">Fontes ativas</span><span class="v">${s.sources}</span></div>
+      <div class="stat-row"><span class="k">Esquecidos (total)</span><span class="v">${s.forgotten_total}</span></div>
+    `;
+  }).catch(()=>{
+    content.innerHTML='<div style="color:var(--neg);font-size:10px;padding:8px 0">Erro ao carregar stats</div>';});};
+
+document.getElementById('statsCloseBtn').onclick=()=>document.getElementById('statsModal').classList.remove('show');
+document.getElementById('statsModal').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('show');};
+
+document.getElementById('statsSyncBtn').onclick=async()=>{
+  if(!apiOnline){toast('Backend offline');return;}
+  document.getElementById('statsSyncBtn').textContent='Sincronizando...';
+  try{
+    const loaded=await loadFromAPI();
+    if(loaded){renderCatalog();syncHud();fitGalaxy();save();toast('Sincronizado com axon!');}
+    else{await apiSaveAll();toast('Dados enviados ao axon!');}
+  }catch{toast('Erro de sincronização');}
+  document.getElementById('statsSyncBtn').textContent='⟳ Sincronizar';
+  document.getElementById('statsModal').classList.remove('show');};
+
+document.getElementById('apiUrlSave').onclick=async()=>{
+  const url=(document.getElementById('apiUrlInput').value||'').trim().replace(/\/$/,'');
+  if(!url)return;
+  _apiBase=url;
+  localStorage.setItem('axon_api_base',url);
+  document.getElementById('statsApiUrl').textContent=url;
+  document.getElementById('statsContent').innerHTML='<div style="color:var(--muted);font-size:10px;padding:8px 0">Testando conexão...</div>';
+  const s=await checkApiStatus();
+  if(s){toast('Conectado: '+url);}
+  else{toast('Sem resposta em '+url);}};
+
+/* ============================================================ INFO CARD */
+function fmt(v){return(v>=0?' ':'')+v.toFixed(3);}
+function showInfo({l,i}){const net=getActive();if(!net)return;const n=net.layers[l].neurons[i],L=net.layers.length;
+  let role=l===0?(net.isCore?'Entrada · Rede do Universo':'Camada de Entrada'):l===L-1?'Camada de Saída':`Camada Oculta ${l}`;
+  let title=`Neurônio ${l}.${i}`;
+  if(net.isCore&&l===0&&universe.networks[i]){title=universe.networks[i].name;role='Saída desta rede → Núcleo';}
+  document.getElementById('nTitle').textContent=title;document.getElementById('nSub').textContent=role;
+  const aCol=n.a>=0?'var(--pos)':'var(--neg)',aPct=Math.min(100,Math.abs(n.a)*100);
+  document.getElementById('nStats').innerHTML=`
+    <div class="stat-row"><span class="k">Ativação a</span><span class="v" style="color:${aCol}">${fmt(n.a)}</span></div>
+    <div class="bar"><span style="width:${aPct}%;background:${aCol}"></span></div>
+    ${l>0?`<div class="stat-row"><span class="k">Soma z</span><span class="v">${fmt(n.z)}</span></div>
+    <div class="stat-row"><span class="k">Viés</span><span class="v">${fmt(n.b)}</span></div>
+    <div class="stat-row"><span class="k">Conexões</span><span class="v">${n.in.length}</span></div>`:
+    `<div class="stat-row"><span class="k">Tipo</span><span class="v">${net.isCore?'Sinal externo':'Entrada'}</span></div>`}`;
+  const wl=document.getElementById('nWeights');
+  if(l>0){let h='<div class="stat-row" style="border-top:none"><span class="k">Pesos</span></div>';
+    n.in.forEach((c,k)=>{const col=c.w>=0?'var(--pos)':'var(--neg)';h+=`<div class="wrow"><span>de ${l-1}.${k}</span><b style="color:${col}">${fmt(c.w)}</b></div>`;});
+    wl.innerHTML=h;}else wl.innerHTML='';
+  document.getElementById('infoCard').classList.add('show');}
+
+/* ============================================================ RENDER */
+let time=0;
+function loop(){time+=0.016*speedMult;ctx.clearRect(0,0,W,H);
+  const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.9);bg.addColorStop(0,'#0a0e1f');bg.addColorStop(1,'#04050d');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+  if(trans.active){trans.t+=0.045;
+    if(trans.dir===1){if(view==='galaxy'){const tgt=getActive(),tx=activeId==='core'?0:(tgt?tgt.x:0),ty=activeId==='core'?0:(tgt?tgt.y:0);
+      cam.ox+=(tx-cam.ox)*.13;cam.oy+=(ty-cam.oy)*.13;cam.zoom+=(2.4-cam.zoom)*.13;}
+      if(trans.t>=.5&&view==='galaxy')finishEnter();}
+    else{if(trans.t>=.5&&view==='network')finishExit();}
+    if(trans.t>=1)trans.active=false;}
+
+  if(view==='galaxy')drawGalaxy();else drawNetwork();
+  if(trans.active){const a=Math.sin(trans.t*Math.PI)*.85;ctx.fillStyle=`rgba(8,12,28,${a})`;ctx.fillRect(0,0,W,H);}
+  requestAnimationFrame(loop);}
+
+function drawGalaxy(){
+  universe.networks.forEach(net=>{net.prop.autoTimer+=0.016*speedMult;
+    if(net.prop.auto&&net.prop.autoTimer>1.5){net.prop.autoTimer=0;setInputs(net);computeAll(net);}});
+  syncCoreInputs();computeAll(core);
+
+  nebulae.forEach(nb=>{const p=w2s(nb.x,nb.y),r=nb.r*cam.zoom;const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+    g.addColorStop(0,`hsla(${nb.hue},70%,55%,.10)`);g.addColorStop(1,`hsla(${nb.hue},70%,55%,0)`);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.29);ctx.fill();});
+  stars.forEach(s=>{s.tw+=s.sp;const px=(s.x-cam.ox*s.depth)*cam.zoom+W/2,py=(s.y-cam.oy*s.depth)*cam.zoom+H/2;
+    if(px<-20||px>W+20||py<-20||py>H+20)return;ctx.globalAlpha=.3+Math.sin(s.tw)*.3;ctx.fillStyle='#cfe3ff';
+    ctx.beginPath();ctx.arc(px,py,s.r*cam.zoom*.8,0,6.29);ctx.fill();});
+  ctx.globalAlpha=1;
+
+  const cp=w2s(0,0);
+  universe.networks.forEach(net=>{const sp=w2s(net.x,net.y),out=Math.abs(netOutput(net));
+    ctx.strokeStyle=`hsla(${net.hue},80%,65%,${.10+out*.25})`;ctx.lineWidth=(.6+out*1.8)*cam.zoom;
+    ctx.beginPath();ctx.moveTo(sp.x,sp.y);ctx.lineTo(cp.x,cp.y);ctx.stroke();
+    let ph=filParticles.get(net.id);if(ph===undefined)ph=Math.random();ph=(ph+0.004+out*0.012)%1;filParticles.set(net.id,ph);
+    for(let k=0;k<2;k++){const t=(ph+k*.5)%1,px=sp.x+(cp.x-sp.x)*t,py=sp.y+(cp.y-sp.y)*t;
+      ctx.fillStyle=`hsla(${net.hue},90%,75%,${.7*(1-t*.4)})`;ctx.beginPath();ctx.arc(px,py,(1.6+out*2)*cam.zoom,0,6.29);ctx.fill();}});
+
+  const hov=!drag?starAt(lastMouse.x,lastMouse.y):null;
+  universe.networks.forEach(net=>{const p=w2s(net.x,net.y),sr=starRadius(net)*cam.zoom;
+    if(p.x<-200||p.x>W+200||p.y<-200||p.y>H+200)return;const arch=archOf(net),t=time*.4+net.id;
+    arch.forEach((cnt,l)=>{const orad=sr*1.8+l*(sr*1.0+10*cam.zoom);
+      ctx.strokeStyle='rgba(140,170,255,.08)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,orad,orad*.34,0,0,6.29);ctx.stroke();
+      const a=t*(1.2-l*.12)+l,px=p.x+Math.cos(a)*orad,py=p.y+Math.sin(a)*orad*.34,pr=(3+cnt*.7)*cam.zoom;
+      const pg=ctx.createRadialGradient(px-pr*.3,py-pr*.3,0,px,py,pr);
+      pg.addColorStop(0,`hsl(${(net.hue+l*30)%360},75%,72%)`);pg.addColorStop(1,`hsl(${(net.hue+l*30)%360},65%,38%)`);
+      ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,pr,0,6.29);ctx.fill();});
+    const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sr*3.5);
+    glow.addColorStop(0,`hsla(${net.hue},85%,70%,.55)`);glow.addColorStop(.4,`hsla(${net.hue},85%,60%,.15)`);glow.addColorStop(1,`hsla(${net.hue},85%,60%,0)`);
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,sr*3.5,0,6.29);ctx.fill();
+    const core2=ctx.createRadialGradient(p.x-sr*.3,p.y-sr*.3,0,p.x,p.y,sr);
+    core2.addColorStop(0,'#fff');core2.addColorStop(.5,`hsl(${net.hue},90%,72%)`);core2.addColorStop(1,`hsl(${net.hue},85%,50%)`);
+    ctx.fillStyle=core2;ctx.beginPath();ctx.arc(p.x,p.y,sr,0,6.29);ctx.fill();
+    if(hov&&hov.id===net.id){ctx.strokeStyle=`hsla(${net.hue},90%,80%,.9)`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,sr+8,0,6.29);ctx.stroke();}
+    ctx.textAlign='center';ctx.font=`700 ${Math.max(10,12*cam.zoom)}px "Syne",sans-serif`;ctx.fillStyle='rgba(233,243,255,.92)';
+    ctx.fillText(net.name,p.x,p.y+sr+20*cam.zoom);
+    ctx.font=`${Math.max(8,9*cam.zoom)}px "JetBrains Mono",monospace`;ctx.fillStyle='rgba(130,141,173,.85)';
+    ctx.fillText(arch.join(' · '),p.x,p.y+sr+34*cam.zoom);});
+
+  const cr=coreRadius()*cam.zoom,cout=coreOutput(),pulse=1+Math.sin(time*2.2)*.06+Math.abs(cout)*.12;
+  const cg=ctx.createRadialGradient(cp.x,cp.y,0,cp.x,cp.y,cr*4.5*pulse);
+  cg.addColorStop(0,'rgba(255,236,160,.5)');cg.addColorStop(.35,'rgba(255,200,90,.18)');cg.addColorStop(1,'rgba(255,200,90,0)');
+  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(cp.x,cp.y,cr*4.5*pulse,0,6.29);ctx.fill();
+  for(let k=0;k<3;k++){ctx.save();ctx.translate(cp.x,cp.y);ctx.rotate(time*(.3+k*.15)*(k%2?-1:1));
+    ctx.strokeStyle=`rgba(255,224,138,${.32-k*.08})`;ctx.lineWidth=1.5*cam.zoom;
+    ctx.beginPath();ctx.ellipse(0,0,cr*(1.7+k*.55),cr*(.7+k*.25),0,0,6.29);ctx.stroke();ctx.restore();}
+  const cgc=ctx.createRadialGradient(cp.x-cr*.3,cp.y-cr*.3,0,cp.x,cp.y,cr*pulse);
+  cgc.addColorStop(0,'#fff');cgc.addColorStop(.45,'#ffe79a');cgc.addColorStop(1,'#f0a93d');
+  ctx.fillStyle=cgc;ctx.beginPath();ctx.arc(cp.x,cp.y,cr*pulse,0,6.29);ctx.fill();
+  if(coreAt(lastMouse.x,lastMouse.y)&&!drag){ctx.strokeStyle='rgba(255,236,160,.95)';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(cp.x,cp.y,cr*pulse+10,0,6.29);ctx.stroke();}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${Math.max(12,15*cam.zoom)}px "Syne",sans-serif`;ctx.fillStyle='#04050d';
+  ctx.fillText('◉',cp.x,cp.y);ctx.textBaseline='alphabetic';
+  ctx.font=`800 ${Math.max(11,13*cam.zoom)}px "Syne",sans-serif`;ctx.fillStyle='#ffe08a';
+  ctx.fillText('O NÚCLEO',cp.x,cp.y+cr*pulse+22*cam.zoom);
+  ctx.font=`${Math.max(9,10*cam.zoom)}px "JetBrains Mono",monospace`;ctx.fillStyle='rgba(255,224,138,.8)';
+  ctx.fillText('consciência = '+cout.toFixed(3),cp.x,cp.y+cr*pulse+36*cam.zoom);
+}
+
+function drawNetwork(){const net=getActive();if(!net)return;const isCore=net.isCore;
+  ctx.strokeStyle='rgba(80,120,200,.05)';ctx.lineWidth=1;const step=46*netCam.zoom;
+  for(let x=netCam.ox%step;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=netCam.oy%step;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  if(isCore)syncCoreInputs();
+  const pr=net.prop;
+  if(pr.propagating){pr.progress+=0.02*speedMult;
+    if(pr.progress>=1){computeLayer(net,pr.layer);pr.layer++;pr.progress=0;
+      if(pr.layer>=net.layers.length){pr.propagating=false;if(selected)showInfo(selected);}}}
+  else if(pr.auto){pr.autoTimer+=0.016*speedMult;if(pr.autoTimer>1.5){pr.autoTimer=0;isCore?fireCore():fire(net);}}
+
+  for(let l=1;l<net.layers.length;l++)for(let i=0;i<net.layers[l].neurons.length;i++){
+    const n=net.layers[l].neurons[i],to=nodePos(net,l,i);
+    n.in.forEach(c=>{const from=nodePos(net,l-1,c.from);const lw=.4+Math.min(1,Math.abs(c.w))*2.4,active=pr.propagating&&pr.layer===l;
+      ctx.strokeStyle=weightColor(c.w,active?.9:.5);ctx.lineWidth=lw*netCam.zoom;
+      ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+      if(active){const t=pr.progress,px=from.x+(to.x-from.x)*t,py=from.y+(to.y-from.y)*t;
+        ctx.fillStyle=`rgba(54,211,255,${.9*(1-Math.abs(t-.5)*.6)})`;ctx.beginPath();ctx.arc(px,py,2.6*netCam.zoom,0,6.29);ctx.fill();}});}
+
+  const L=net.layers.length;
+  for(let l=0;l<L;l++){for(let i=0;i<net.layers[l].neurons.length;i++){
+    const n=net.layers[l].neurons[i],p=nodePos(net,l,i),r=(TOUCH?17:15)*netCam.zoom,inten=Math.min(1,Math.abs(n.a));
+    const isCoreInput=isCore&&l===0&&universe.networks[i];
+    if(inten>.05){const gl=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*3);
+      gl.addColorStop(0,actColor(n.a,.5*inten));gl.addColorStop(1,actColor(n.a,0));ctx.fillStyle=gl;
+      ctx.beginPath();ctx.arc(p.x,p.y,r*3,0,6.29);ctx.fill();}
+    const body=ctx.createRadialGradient(p.x-r*.3,p.y-r*.3,0,p.x,p.y,r);body.addColorStop(0,'#1a2238');body.addColorStop(1,'#0c1020');
+    ctx.fillStyle=body;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.29);ctx.fill();
+    ctx.strokeStyle=isCoreInput?`hsl(${universe.networks[i].hue},80%,65%)`:actColor(n.a,.95);
+    ctx.lineWidth=(1.5+inten*2.5)*netCam.zoom;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.29);ctx.stroke();
+    if(selected&&selected.l===l&&selected.i===i){ctx.strokeStyle='rgba(54,211,255,.9)';ctx.lineWidth=2*netCam.zoom;
+      ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,6.29);ctx.stroke();ctx.setLineDash([]);}
+    if(netCam.zoom>.6){ctx.font=`${9*netCam.zoom}px "JetBrains Mono",monospace`;ctx.fillStyle='rgba(233,243,255,.92)';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n.a.toFixed(2),p.x,p.y);ctx.textBaseline='alphabetic';}}
+    const lp=nodePos(net,l,0),label=l===0?(isCore?'REDES':'ENTRADA'):l===L-1?'SAÍDA':`OCULTA ${l}`;
+    ctx.font=`700 ${10*netCam.zoom}px "JetBrains Mono",monospace`;
+    ctx.fillStyle=l===selLayer?'rgba(54,211,255,.9)':'rgba(130,141,173,.8)';ctx.textAlign='center';
+    ctx.fillText(label,lp.x,H/2-(H*.58)/2*netCam.zoom-24*netCam.zoom);}
+  if(isCore){ctx.textAlign='center';ctx.font=`800 ${Math.max(12,16*netCam.zoom)}px "Syne",sans-serif`;
+    ctx.fillStyle='#ffe08a';ctx.fillText('consciência global = '+coreOutput().toFixed(3),W/2,H-(TOUCH?72:26));}
+}
+
+/* ============================================================ INIT */
+(async()=>{
+  // Tenta API primeiro, fallback para localStorage
+  await checkApiStatus();
+  let loaded=false;
+  if(apiOnline) loaded=await loadFromAPI();
+  if(!loaded) loaded=load();
+  if(!loaded) seedUniverse();
+  syncCoreInputs();computeAll(core);save();
+  renderCatalog();syncHud();fitGalaxy();loop();
+  // Re-verifica status da API a cada 30s
+  setInterval(checkApiStatus,30000);
+})();
+</script>
+</body>
+</html>
